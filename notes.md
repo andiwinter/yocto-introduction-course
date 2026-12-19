@@ -5,11 +5,13 @@
 
 # Starting Kernel from U-boot terminal
   - First try
+    ```text
     setenv bootargs "console=serial0,115200"
     U-Boot> booti ${kernel_addr_r} - ${fdt_addr_r}
     Bad Linux ARM64 Image magic!
     --> forgot to load Image and DTB
   - Second try
+    ```text
     fatload mmc 0:1 ${kernel_addr_r} Image
     Card did not respond to voltage select! : -110
     ** Bad device specification mmc 0 **
@@ -17,6 +19,7 @@
     Can't set block device
     --> need to switch to mmc 1:1
   - Third try
+    ```text
     U-Boot> mmc dev 1
     U-Boot> fatload mmc 1:1 ${kernel_addr_r} Image
     29182464 bytes read in 1242 ms (22.4 MiB/s)
@@ -32,6 +35,7 @@
     Starting kernel ...
     --> kernel seem to start but received no logging, need to find correct setting for serial
   - Fourth try, now everything is fine!
+    ```text
     U-Boot> setenv bootargs "earlycon console=ttyS0,115200n8"
     U-Boot> booti ${kernel_addr_r} - ${fdt_addr_r}
     Moving Image from 0x80000 to 0x200000, end=1e70000
