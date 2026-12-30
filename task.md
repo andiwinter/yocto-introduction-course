@@ -14,8 +14,8 @@ That's it. **This document does not tell you the exact commands** — it tells y
 true at the end, and points you at the places where the answers live. Finding your way there *is*
 the exercise; the step-by-step walkthrough is published after the deadline.
 
-**Your assigned kernel branch/tag:** `_______________` *(handed out with this assignment — everyone
-gets a slightly different one, so no two kernels should be identical.)*
+**Kernel branch:** `rpi-6.18.y` *(the same for everyone — the marker you add in checkpoint 3 is what
+tells your kernel apart.)*
 
 ---
 
@@ -36,14 +36,23 @@ You will need:
 
 ## What to hand in
 
+Put your files in `03-kernel/` on your fork and tag the commit `hw03-kernel`.
+
 | # | Deliverable | Why we ask |
 |---|---|---|
-| 1 | Output of **`uname -a`** from the running board | Shows the kernel version *and* your personal marker (see checkpoint 3) |
-| 2 | Output of **`cat /proc/version`** | Shows which **compiler** built it and **when** |
-| 3 | Output of **`cat /proc/cmdline`** | Shows the command line that actually took effect |
-| 4 | Your **serial boot log** — from the first line to the shell prompt | This is the evidence it really booted |
-| 5 | **`sha256sum`** of your `Image` (attach the `Image` too if the platform allows) | Identifies your build |
-| 6 | A short **`notes.md`**: which tree + commit you used, what you changed, what broke and how you fixed it | The most interesting part to us — see "How this is assessed" |
+| 1 | Your **serial boot log** — from the first line to the kernel panic it ends in | This is the evidence it really booted |
+| 2 | The **`Linux version`** line from that log | Shows the kernel version *and* your personal marker (see checkpoint 3), which **compiler** built it and **when** |
+| 3 | The **`Kernel command line:`** line from that log | Shows the command line that actually took effect |
+| 4 | **`sha256sum`** of your `Image` (attach the `Image` too if the platform allows) | Identifies your build |
+| 5 | A short **`notes.md`**: which tree + commit you used, what you changed, what broke and how you fixed it | The most interesting part to us — see "How this is assessed" |
+
+**Yes, it ends in a panic, and that is a pass.** You haven't built a root filesystem yet — that is a
+later lesson — so there is no shell to type commands into. The kernel boots, finds nothing to mount
+and stops with `Kernel panic - not syncing: VFS: Unable to mount root fs`. Both lines above are
+printed long before that.
+
+Did you get a root filesystem from somewhere and boot to a shell? Then you can add the output of `uname -a`.
+It is not required.
 
 ---
 
@@ -55,7 +64,7 @@ Work through these in order. Each one is a *question to answer*, not a command t
 
 - Which kernel tree does a Raspberry Pi 4 need — **mainline** or the **vendor/downstream** tree? Why?
   *(Lesson slide: "Which kernel? Mainline vs vendor".)*
-- Check out **your assigned branch/tag** from above.
+- Check out the **kernel branch** named above.
 - 💡 The Raspberry Pi documentation has a page on building the kernel. Find it. It is the single most
   useful page for this homework.
 
@@ -73,8 +82,8 @@ Work through these in order. Each one is a *question to answer*, not a command t
 - ⚠️ **It already has a value.** Look at what the defconfig put there before you touch it, and note
   that the symbol is a plain string — setting it *replaces* what's there rather than adding to it.
   Keep what was there and extend it, e.g. `…-yourname`.
-- ✅ Done right, `uname -r` on the booted board ends with your string. **This is how we tell your
-  kernel apart from everyone else's — the homework is not complete without it.**
+- ✅ Done right, the `Linux version` line in your boot log shows your string. **This is how we tell
+  your kernel apart from everyone else's — the homework is not complete without it.**
 
 ### 4. Cross-compile
 
@@ -87,18 +96,23 @@ Work through these in order. Each one is a *question to answer*, not a command t
 
 ### 5. Deploy to the card
 
-- Your card has two partitions. Which artifact belongs on which, and **why** does the boot partition
-  have to be FAT?
-- The modules you just built also have to reach the root filesystem. There is a make target for
-  that, and it takes a variable telling it *where* to install. Find both.
+- Your card has **one** partition, the FAT32 one from the bootloader homework. Which of your three
+  kinds of deliverable go on it, and **why** does it have to be FAT?
+- The modules don't go on the card yet. They belong in the root filesystem, which you build in a later
+  lesson. There is a make target that installs them, and it takes a variable telling it *where*. Find
+  both, install into an empty folder on your laptop, and keep that folder.
 - ⚠️ Modules and kernel must come from the **same build** — mismatched modules refuse to load.
 
 ### 6. Boot it and capture the evidence
 
-- Interrupt U-Boot, load your kernel and your device tree, set the kernel command line so the kernel
-  knows **where the console is** and **where the root filesystem is**, and boot.
-- Capture the whole serial log.
-- Then, on the running board, collect the outputs listed in **What to hand in**.
+- Interrupt U-Boot and load your kernel and your device tree. The `.dtb` you load is the plain file:
+  `dtoverlay=disable-bt` in `config.txt` only patched the firmware's own copy. Apply that overlay
+  again in U-Boot *(its `fdt` command)*, or nothing will come after `Starting kernel ...`.
+- Set the kernel command line so the kernel knows **where the console is** and **where the root
+  filesystem will be**, and boot. Put `earlycon` on it too: that is what sends the log to the UART your
+  device tree calls `serial0`.
+- Capture the whole serial log, down to the panic.
+- In that log, find the two lines listed in **What to hand in**. You don't need a shell for this.
 
 ---
 
@@ -111,15 +125,18 @@ your terminal program to match, or you will just see garbage). Reboot and time i
 
 - How much slower was it? Why should the *console* speed affect *boot* time at all?
 - What would you do about it on a production device that must keep its logs?
+- 💡 For this exercise the console has to be `ttyAMA0`, the PL011 serial port itself: `console=ttyAMA0,9600`,
+  and no `earlycon`. `earlycon` always prints at the speed U-Boot left behind, so with it you would see no
+  difference.
 
 ---
 
 ## How you'll know it worked
 
-- `uname -r` ends with **your** marker string from checkpoint 3.
-- `/proc/version` shows **your** build date and the cross-compiler you used.
-- The board reaches a shell over the serial console.
-- `dmesg | head` shows the command line you set.
+- The `Linux version` line in your boot log shows **your** marker string from checkpoint 3, **your**
+  build date and the cross-compiler you used.
+- The `Kernel command line:` line shows the command line you set.
+- The log goes all the way to the root-filesystem panic.
 
 ---
 
@@ -130,11 +147,13 @@ your terminal program to match, or you will just see garbage). Reboot and time i
 | Weird, unrelated compile errors early on | **Missing host packages.** The build often fails somewhere random instead of saying what's absent → see [`system-setup.md`](../system-setup.md) §6 |
 | Build succeeds but the result won't boot | You built for the **wrong architecture** — the two `make` variables were not set (check with `file`) |
 | Nothing at all on the serial console | Baud mismatch, TX/RX not crossed, or the Pi's Bluetooth is holding the good UART — all covered in the lesson |
-| Boots, then `Kernel panic: VFS: Unable to mount root fs` | `root=` points at the wrong partition, or you forgot `rootwait` — **on QEMU it usually just means you passed no rootfs or initramfs at all** |
-| Modules won't load: "version magic" / "invalid module format" | Modules are from a **different build** than the running kernel |
-| `modprobe` on the board: module not found (but `insmod` works) | `depmod` never ran — the host was missing `kmod`, and `modules_install` **exited 0 anyway**. See [`system-setup.md`](../system-setup.md) |
-| `uname -r` has no personal marker | Checkpoint 3 was skipped, or the config was regenerated afterwards and overwrote it |
-| `uname -r` lost its `-v8` | `CONFIG_LOCALVERSION` **replaces**, it doesn't append — you overwrote the `-v8` the defconfig set |
+| U-Boot works, but nothing comes after `Starting kernel ...` | The `disable-bt` overlay isn't in the `.dtb` you loaded, or `earlycon` is missing from the kernel command line — see checkpoint 6 |
+| U-Boot says `Bad device specification mmc 0` | The `.dtb` on your card is the one from the U-Boot build. It makes the SD card `mmc 1`. Copy the `.dtb` from your kernel build over it, as in checkpoint 5, and reboot |
+| Boots, then `Kernel panic - not syncing: VFS: Unable to mount root fs` (or `No working init found`) | **Nothing is wrong.** You have no root filesystem yet, so this is where the homework ends |
+| No `Linux version` line in the log | `quiet` is on your kernel command line, or you started capturing too late |
+| No `modules.dep` in the folder you installed the modules into | `depmod` never ran — the host is missing `kmod`, and `modules_install` **exited 0 anyway**. See [`system-setup.md`](../system-setup.md) |
+| `Linux version` has no personal marker | Checkpoint 3 was skipped, or the config was regenerated afterwards and overwrote it |
+| `Linux version` lost its `-v8` | `CONFIG_LOCALVERSION` **replaces**, it doesn't append — you overwrote the `-v8` the defconfig set |
 
 ---
 
@@ -144,23 +163,16 @@ You can still do most of this, and you do **not** need a second kernel — the `
 kernel you build in checkpoint 4 boots fine under `qemu-system-aarch64` on the **`virt`** machine.
 Stay on the one tree; the modules lesson will need it.
 
-⚠️ **Use `virt`, not `raspi4b`, even though you built a Pi kernel.** QEMU does have a `raspi4b`
-machine, and your kernel boots on it — but its console is **output-only**: nothing you type reaches
-the guest, so you can never run `uname -a` for checkpoint 6. `virt` takes input. (Measured, on QEMU
-11.0.3 and 11.1.0.)
+**`-kernel` on its own is enough.** With no root filesystem the kernel panics just as it does on the
+board, and the lines you hand in are already in the log by then. Leave `root=` and `rootwait` out: `virt` has
+no SD card, and with `rootwait` the kernel waits for one forever instead of panicking.
 
-Two things to work out, because they are not obvious:
+**Use `console=ttyAMA0`.** `virt` is not a Pi: the `serial0` you'd use on the board doesn't exist
+there, and with it the log stays empty.
 
-- **`-kernel` on its own is not enough.** With no root filesystem the kernel panics before userspace,
-  and checkpoint 6 wants `uname -a` / `/proc/version` / `/proc/cmdline` from a *running* system. What
-  is the smallest thing you can give it to run? *(Hint: it is a single `-` option, and the answer
-  starts with a statically-linked busybox.)*
-- **Which console?** `virt` is not a Pi, so the device-tree alias you'd use on the board doesn't
-  exist there.
-
-Don't fight `-M raspi4b`. It exists, but QEMU disables PCIe, the RNG, the thermal sensor and the
-ethernet, the SD controller doesn't come up, and getting any output at all needs an `earlycon` plus a
-UART that isn't the one you'd expect. `virt` reaches the same place with none of it.
+You don't need `-M raspi4b` here. QEMU emulates only a part of the Pi, so your kernel boots there only with a
+changed device tree, and Linux doesn't hear what you type. `virt` reaches the same place with one short command.
+The wrap-up homework comes back to `raspi4b`.
 
 ⚠️ **The stretch goal is hardware-only.** QEMU doesn't emulate UART baud timing, so 9600 and 115200
 boot in exactly the same time. Reason it out on paper instead and say so.
